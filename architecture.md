@@ -1,33 +1,54 @@
 # 架構與資料流
 
-## Runtime 元件
+## 執行環境分層
 
-- **Content Script**：在目前分頁執行內容擷取與高亮相關工作。
-- **Background Service Worker**：接收 runtime messages，路由至 handlers 和 services；依 Manifest V3 lifecycle 運作，不應視為常駐長程序。
-- **Popup、Options、Side Panel**：分別提供快速操作、設定管理與標註資料檢視介面。
-- **Shared modules**：依 bundle entry 邊界提供各 runtime 使用的共用能力。
+Manifest 將 extension 拆成 Background Service Worker、Popup、Options、Side Panel 和 page-side scripts。它們不是一個共享 DOM 的單頁應用：跨 context 工作透過 Chrome runtime messaging，對頁面 DOM 的操作則留在 injected content bundle。
 
-## 保存流程
+```mermaid
+flowchart TB
+    Manifest[manifest.json]
+    Manifest --> SW[Background MV3 service worker]
+    Manifest --> Pages[Popup / Options / Side Panel]
+    Manifest --> Preloader[Lightweight preloader]
+    Pages <-->|chrome.runtime messages| SW
+    Preloader -->|Ctrl/Cmd+S runtime action| SW
+    SW --> Inject
+    Inject --> Content[content.bundle.js IIFE]
+    Preloader <-->|DOM cache event bridge| Content
+    Content --> Extract[Extract + sanitize + convert]
+    Content --> Rail[Floating Rail / Highlighter]
+    SW --> Notion[NotionService]
+    SW --> Storage[StorageService]
+    Notion --> API[Notion API]
+    Storage --> Local[chrome.storage]
+```
 
-1. 使用者從 popup 觸發保存。
-2. Content Script 擷取目前頁面並執行清理及轉換。
-3. 跨 context request 交由 Background handlers，並由 `NotionService` 管理 Notion API operation。
-4. `StorageService` 管理 extension storage 與頁面／標註狀態。
-5. Background 回傳結果，供 UI 顯示保存狀態。
+### 為什麼重型程式碼按需注入
 
-## 邊界與安全
+Preloader 透過 Manifest 在符合條件的 HTTP(S) tab 載入，負責快捷鍵、少量 DOM 預熱和事件緩衝。它會把快捷鍵 action 送到 Background；主 Content bundle 需要時由 Background 注入，並透過 custom event bridge 接收 preloader cache。這避免把完整 extraction library 當作常駐 page script。該邊界也由 Rollup single-IIFE 和 package contract checks 保護。
 
-- Notion API 呼叫由 Background service owner 管理；UI 和 Content Script 不自行建立 Notion SDK request。
-- HTML sanitization 由 Content Script 的 centralized sanitizer 負責；不要將 sanitizer 引入不屬於 content bundle 的 runtime。
-- Background 可能因 Chrome Service Worker lifecycle 重新啟動；持久狀態應使用既定 storage contract，而非依賴記憶體常駐。
-- Chrome extension storage 的 canonical key 與 migration 規則由 storage schema 和 `StorageService` 擁有。
+### 保存請求的 ownership
 
-## 進一步閱讀
+1. UI 發送語意化 action，Background handler 驗證並編排工作。
+2. `InjectionService` 把 content bundle 放入目標 tab；Content entry 擷取及轉換頁面。
+3. Background 的 `NotionService` 執行外部 API request，`StorageService` 保存頁面與標註狀態。
+4. Handler 把統一結果回傳至呼叫 UI；Notion I/O 不由 Popup 或內容頁自行發出。
 
-- [Background architecture](https://github.com/cowcfj/save-to-notion/blob/main/docs/specs/BACKGROUND_ARCHITECTURE.md)
-- [Content extraction system](https://github.com/cowcfj/save-to-notion/blob/main/docs/specs/CONTENT_EXTRACTION_SYSTEM.md)
-- [Injection performance architecture](https://github.com/cowcfj/save-to-notion/blob/main/docs/specs/INJECTION_PERFORMANCE_ARCHITECTURE.md)
-- [MessageHandler](https://github.com/cowcfj/save-to-notion/blob/main/scripts/background/handlers/MessageHandler.js)
-- [NotionService](https://github.com/cowcfj/save-to-notion/blob/main/scripts/background/services/NotionService.js)
-- [StorageService](https://github.com/cowcfj/save-to-notion/blob/main/scripts/background/services/StorageService.js)
-- [Manifest](https://github.com/cowcfj/save-to-notion/blob/main/manifest.json)
+## Runtime constraints
+
+- Manifest V3 service worker 可被 Chrome 暫停／重建；持久狀態由 storage owner 管理，不依賴 worker 全程常駐。
+- Page DOM API 和 DOMPurify sanitizer 留在 content bundle；Background 不承擔 DOM 清理工作。
+- Background 是 Notion API 與跨 tab 協調的 owner；page-side 元件只回報內容或請求操作。
+- Rollup 對不同 runtime 產生不同格式，不能把某 bundle 的依賴任意搬到其他 entry。
+
+## 深入頁面
+
+- [Background runtime](background-runtime) · [Message bus](message-bus) · [安全邊界](security)
+- [Content extraction](content-extraction) · [Storage 與 migration](storage-and-migration) · [Build 與 package](build-and-packaging)
+
+## Source
+
+- [Manifest](https://github.com/cowcfj/save-to-notion/blob/main/manifest.json) · [Background composition root](https://github.com/cowcfj/save-to-notion/blob/main/scripts/background.js)
+- [MessageHandler](https://github.com/cowcfj/save-to-notion/blob/main/scripts/background/handlers/MessageHandler.js) · [InjectionService](https://github.com/cowcfj/save-to-notion/blob/main/scripts/background/services/InjectionService.js)
+- [Preloader](https://github.com/cowcfj/save-to-notion/blob/main/scripts/performance/preloader.js) · [Content entry and cache bridge](https://github.com/cowcfj/save-to-notion/blob/main/scripts/content/index.js)
+- [Rollup target composition](https://github.com/cowcfj/save-to-notion/blob/main/rollup/all.config.mjs)

@@ -1,28 +1,28 @@
 # 快速開始
 
-## 安裝
+## 安裝與啟用
 
-從 [Chrome Web Store](https://chromewebstore.google.com/detail/save-to-notion-smart-clip/gmelegphcncnddlaeogfhododhbcbmhp) 安裝，或從 [GitHub Releases](https://github.com/cowcfj/save-to-notion/releases) 下載發布包，再於 `chrome://extensions/` 載入未封裝擴充功能。
+一般使用者可由 [Chrome Web Store](https://chromewebstore.google.com/detail/save-to-notion-smart-clip/gmelegphcncnddlaeogfhododhbcbmhp) 安裝，或在 [GitHub Releases](https://github.com/cowcfj/save-to-notion/releases) 取得官方發布包。自行從 source 建置的步驟見[開發環境](development)和[Build 與 package](build-and-packaging)。
 
-## 連接 Notion
+## 連接 Notion 並選擇目標
 
-官方發布版本可從擴充功能設定啟動 Notion OAuth。自行建置版本預設不包含官方 OAuth proxy 設定，請使用 Internal Integration Token；建立 integration 後，還要在 Notion 目標頁面的 Connections 中授權該 integration。
+開啟 Options 完成 onboarding。官方發行 build 提供 Notion OAuth；自行編譯／fork 預設沒有官方 proxy 設定，通常應使用 Internal Integration Token。Token 方式需要把 integration 加入 Notion 目標的 Connections。接著選擇可用的 page 或 data source 作為保存目標。完整邊界見[Authentication 與 OAuth](authentication-oauth)及[保存目標](destinations-and-templates)。
 
-## 設定保存目標
+## 保存第一個頁面
 
-在設定頁選擇可存取的 Notion page 或 database/data source 作為保存目標。若清單沒有顯示目標，先確認該目標已分享給 integration。完整授權與 ID 說明請參閱[使用者指南](https://github.com/cowcfj/save-to-notion/blob/main/USER_GUIDE.md)及[Notion 連線與資料](notion-integration)。
+1. 開啟希望保存的網頁，等主要內容載入；若有 lazy-loaded 內容，可先捲動頁面。
+2. 點擊 extension icon，在 Popup 選擇保存動作及目標。
+3. 等待擷取與 Notion request 完成，再用 Popup 提供的 Notion page 入口檢查結果。
 
-## 保存網頁
+保存時，Background 會在 tab 中執行 content bundle，再把結構化 blocks 送交 `NotionService`。頁面本身受登入、付費牆或網站載入狀態影響，擷取結果可能不完整；技術細節見[Content extraction](content-extraction)。
 
-開啟要保存的頁面，點擊擴充功能圖示並選擇保存動作與目標。成功後可從 popup 的 Notion 開啟連結查看結果。部分動態頁面需先捲動，讓頁面載入內容，再執行保存。
+## 標註已保存頁面
 
-## 標註文字
+在來源頁面選取文字，從 Floating Rail 進入標註狀態並選色。標註可在本機保存，也可同步到對應 Notion page；同步前需先成功保存頁面並保持目前頁面可用。操作與實作詳見[文字標註](highlighting)。
 
-從 popup 啟動標註後，使用頁面右側 Floating Rail 選擇顏色並標記文字；要將標註同步至 Notion，使用 rail 上的同步動作。
+## 進一步閱讀
 
-## 來源
-
-- [README.md: 安裝與授權](https://github.com/cowcfj/save-to-notion/blob/main/README.md)
-- [USER_GUIDE.md: 快速開始與使用情境](https://github.com/cowcfj/save-to-notion/blob/main/USER_GUIDE.md)
-- [設定頁 HTML](https://github.com/cowcfj/save-to-notion/blob/main/pages/options/options.html)
-- [Popup](https://github.com/cowcfj/save-to-notion/blob/main/pages/popup/popup.html)
+- [官方使用者指南](https://github.com/cowcfj/save-to-notion/blob/main/USER_GUIDE.md)
+- [Popup 操作和狀態](popup-ui)
+- [常見問題與排錯](faq)
+- [安全與隱私邊界](security)

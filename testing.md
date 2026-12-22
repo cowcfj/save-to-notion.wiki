@@ -1,31 +1,45 @@
 # 測試與 CI
 
-## 本地驗證
+## 測試模型
 
-| 命令                    | 用途                                                         |
-| ----------------------- | ------------------------------------------------------------ |
-| `npm test`              | 執行完整 Vitest suite                                        |
-| `npm run test:quick`    | 依變更選取 Vitest 測試                                       |
-| `npm run test:coverage` | 完整 Vitest V8 coverage 與指定 native ESM line-hit assertion |
-| `npm run test:e2e`      | production build 後執行 Chromium Playwright suite            |
-| `npm run lint`          | ESLint 檢查                                                  |
-| `npm run format:check`  | Prettier 格式檢查                                            |
+Vitest 是 unit、contract、integration 和 native ESM regression 的正式 runner；Playwright Chromium project 驗證 extension 的瀏覽器工作流。測試分層和 project routing 由 `vitest.config.mjs` 管理，不要為了某個 test 檔單獨發明 runtime project。
 
-## 測試分層
+```mermaid
+flowchart LR
+    Change[Changed source] --> Quick[npm run test:quick]
+    Change --> Owner[Owner unit / integration suites]
+    Owner --> Contract[Relevant contract tests]
+    CI[PR correctness lane] --> Changed[Vitest changed selection]
+    CI --> Bundle[Build + package boundary checks]
+    Heavy[Coverage gate] --> V8[Full Vitest V8 coverage]
+    V8 --> Lines[native ESM line-hit assertion]
+    Browser[Playwright E2E] --> Chromium[Production build + Chromium]
+```
 
-- `tests/unit/` 驗證模組行為及整合情境。
-- `tests/contract/` 驗證 runtime、bundle、package 與 CI 等跨模組契約。
-- `tests/e2e/` 使用 Playwright 驗證瀏覽器流程。
-- Vitest 使用 `default` 與 `background-vm` project；coverage owner 為 V8 provider。
+## 常用命令
 
-## CI
+| 命令 | 驗證範圍 |
+| --- | --- |
+| `npm test` | 完整 Vitest suite |
+| `npm run test:quick` | 依變更選取相關 Vitest tests |
+| `npm run test:coverage` | 完整 V8 coverage 加 native ESM line-hit assertion |
+| `npm run test:e2e` | production build 後執行 Chromium E2E |
+| `npm run lint` | ESLint |
+| `npm run format:check` | Prettier check |
 
-PR workflow 會依變更選取相關 Vitest 測試；完整 V8 coverage 是獨立 gate。對指定的高成本變更，合併前亦須依 repo policy 確認 `manual-heavy-gate` approval。不要將一次本地 quick test 解讀為完整 coverage 或 E2E 已通過。
+## CI 的分工
 
-## 來源
+PR correctness workflow 使用 changed-test selection；完整 V8 coverage 是獨立 coverage gate。需要高成本 coverage 工作的 PR 會出現 `manual-heavy-gate`，需依 workflow 的 approval 條件處理。CI 還會檢查 production build、message boundary、package surface 和 size gates。一次 `test:quick` 綠燈不代表 full coverage、package 或 E2E 已通過。
 
-- [package.json scripts](https://github.com/cowcfj/save-to-notion/blob/main/package.json)
-- [CI workflow](https://github.com/cowcfj/save-to-notion/blob/main/.github/workflows/ci.yml)
-- [Coverage gate](https://github.com/cowcfj/save-to-notion/blob/main/.github/workflows/coverage-gate.yml)
-- [Vitest configuration](https://github.com/cowcfj/save-to-notion/blob/main/vitest.config.mjs)
-- [README testing guide](https://github.com/cowcfj/save-to-notion/blob/main/README.md)
+## 改動時的選擇
+
+- 先執行該 module 的 owner suite；變動共用 action、storage、bundle 或 CI contract 時，再跑對應 contract suite。
+- 改 Vitest selector 或 workflow routing 時，同步檢查 runner / CI contract tests。
+- 改 coverage source set、threshold 或 native ESM line-hit 規則時，執行 `npm run test:coverage`。
+- 改 UI / tab injection / browser lifecycle 時，按風險補 Playwright E2E，而非只看 jsdom unit tests。
+
+## Source
+
+- [package scripts](https://github.com/cowcfj/save-to-notion/blob/main/package.json) · [Vitest config](https://github.com/cowcfj/save-to-notion/blob/main/vitest.config.mjs)
+- [CI workflow](https://github.com/cowcfj/save-to-notion/blob/main/.github/workflows/ci.yml) · [Coverage gate](https://github.com/cowcfj/save-to-notion/blob/main/.github/workflows/coverage-gate.yml)
+- [Test suite tree](https://github.com/cowcfj/save-to-notion/tree/main/tests)

@@ -1,33 +1,31 @@
 # 功能概覽
 
-## 網頁內容擷取
+![網頁文字標註與 Floating Rail](https://raw.githubusercontent.com/cowcfj/save-to-notion/main/promo-images/image2-highlight-feature1280.jpg)
 
-擴充功能會依頁面結構選擇 extractor，使用一般 DOM/Readability 路徑或網站／框架專用處理。repo 目前包含 Next.js 資料擷取支援，亦維護特定新聞網站的處理邏輯。動態內容可能要先在瀏覽器載入後才會被擷取；結果仍取決於來源頁面可讀取的內容。
+## 擷取並保存
 
-擷取內容會清理後轉為 Notion blocks。產品亦會處理文章圖片、封面候選與網站 icon；實際結果視來源頁面提供的 metadata 和資源而定。
+extension 先判斷頁面形態，再使用 Next.js 專用資料解析或標準 Readability / Markdown / DOM path。正文、metadata、圖片與部分網站特有 block 會被轉成 Notion block payload。入口和 fallback 見[Content extraction](content-extraction)及[Next.js extraction](nextjs-extraction)。
 
-## 文字標註
+## 原頁面標註與 Notion 同步
 
-標註使用瀏覽器 CSS Highlight API，透過 Floating Rail 操作顏色與同步。標註狀態可儲存在本機並與 Notion 頁面同步；使用者指南列出目前 UI 提供的顏色及操作方式。
+Floating Rail 讓使用者在來源頁面標記選取文字；`Range` 序列化定位資料，CSS Highlight API 呈現視覺效果。標註保存在本機，並可更新 Notion page 中的專屬 highlights 區段。不是以包裹文字節點的方式重寫整份 DOM。詳見[highlighting subsystem](highlighting)。
 
-## 模板與設定
+## 保存目標與呈現
 
-設定頁提供保存目標、頁面標題模板及偏好設定。模板支援網頁標題、日期、網域等變數；請以設定頁和 `USER_GUIDE.md` 為準，不要假設存在未列出的自動標籤或批量保存功能。
+Options 管理 Notion auth、data source、destination profiles、標題格式和偏好。標題模板與保存目標是兩種不同設定：前者格式化 page title，後者決定 Notion parent。Popup、Options、Side Panel 的邊界見[介面架構](popup-ui)、[Options](options-and-onboarding)及[Side Panel](sidepanel)。
 
 ## Google Drive 備份
 
-設定頁提供 Google Drive 備份／還原能力。使用者指南目前標示此功能為測試版：自動備份上傳本機資料；從雲端還原為手動操作，會將雲端資料合併至本機。資料量達同步上限時，依設定頁指示先匯出備份並清理舊資料。
+Drive sync 目前以 Beta 形式提供。自動同步是本機快照上傳，不是背景下載；restore 由使用者在 Options 手動啟動，並合併雲端和本機資料。衝突或容量問題的處理見[Drive sync](drive-sync)與[USER_GUIDE](https://github.com/cowcfj/save-to-notion/blob/main/USER_GUIDE.md)。
 
-## 已知限制
+## 功能邊界
 
-- 來源網頁未載入或未暴露的內容無法保證完整擷取。
-- Notion API 權限、速率限制與內容限制可能影響保存，細節見 Notion API contract。
-- OAuth proxy 為官方發布建置提供；自行建置版本須配置自己的 OAuth proxy，或使用 Internal Integration Token。
+- Extension 只能整理瀏覽器當前可取得的 DOM／資料；未載入或受存取控制的內容不保證可擷取。
+- Notion 端需授權 integration 到目標，request 亦受 API response、rate limit 和 block validation 影響。
+- 官方 OAuth build 與自行建置版本的設定不同；fork 不應依賴未公開的官方 proxy。
 
-## 來源
+## Source map
 
-- [README.md: 產品功能](https://github.com/cowcfj/save-to-notion/blob/main/README.md)
-- [USER_GUIDE.md: 使用情境與 Drive 同步限制](https://github.com/cowcfj/save-to-notion/blob/main/USER_GUIDE.md)
-- [內容擷取規格](https://github.com/cowcfj/save-to-notion/blob/main/docs/specs/CONTENT_EXTRACTION_SYSTEM.md)
-- [Floating Rail 實作](https://github.com/cowcfj/save-to-notion/blob/main/scripts/highlighter/ui/FloatingRail.js)
-- [Drive 同步控制器](https://github.com/cowcfj/save-to-notion/blob/main/pages/options/DriveCloudSyncController.js)
+- [ContentExtractor](https://github.com/cowcfj/save-to-notion/blob/main/scripts/content/extractors/ContentExtractor.js) · [ImageCollector](https://github.com/cowcfj/save-to-notion/blob/main/scripts/content/extractors/ImageCollector.js)
+- [HighlightManager](https://github.com/cowcfj/save-to-notion/blob/main/scripts/highlighter/core/HighlightManager.js) · [FloatingRail](https://github.com/cowcfj/save-to-notion/blob/main/scripts/highlighter/ui/FloatingRail.js)
+- [Destination profiles](https://github.com/cowcfj/save-to-notion/blob/main/scripts/destinations/ProfileManager.js) · [Drive controller](https://github.com/cowcfj/save-to-notion/blob/main/pages/options/DriveCloudSyncController.js)

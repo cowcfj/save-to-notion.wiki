@@ -1,25 +1,46 @@
 # 產品概覽
 
-Notion Smart Clipper 是一款 Chrome 擴充功能，可擷取目前網頁的主要內容並保存到 Notion。它也提供多色文字標註、Notion 同步、頁面模板，以及 Google Drive 設定資料備份功能。
+Save to Notion 不是把整頁 HTML 原封不動送到 Notion。它先在目前 tab 的 page context 讀取 DOM 或 framework data，整理 metadata、正文和圖片，再把結果交給 Background 對 Notion API 執行建立／更新。保存後的網頁文字也可在原頁面上標註，並同步到對應 Notion page。
 
-## 主要能力
+## 一次保存的路徑
 
-- 依頁面內容選擇擷取策略，支援一般文章、技術文件及部分有專屬處理邏輯的網站。
-- 將擷取內容轉為 Notion blocks，並支援圖片、網站圖示與封面等頁面資訊。
-- 以 Floating Rail 和瀏覽器 CSS Highlight API 標註網頁文字，再將標註同步到 Notion。
-- 透過設定頁管理 Notion 連線、保存目標、頁面模板、偏好設定及資料備份。
+```mermaid
+sequenceDiagram
+    actor User
+    participant Popup
+    participant BG as Background Service Worker
+    participant Tab as Current tab
+    participant Content as Content bundle
+    participant Notion as Notion API
+    participant Store as chrome.storage
+    User->>Popup: Save current page
+    Popup->>BG: runtime message (save action)
+    BG->>Tab: inject / execute extraction
+    Tab->>Content: extractPageContent()
+    Content-->>BG: blocks + metadata + images
+    BG->>Notion: create page and append blocks
+    BG->>Store: persist page mapping / state
+    BG-->>Popup: result and page URL
+```
 
-## 開始使用
+關鍵是責任分離：Content bundle 擁有 DOM 擷取和轉換，Background 擁有授權、Notion request、資料一致性及跨頁面協調。MV3 service worker 可能被 Chrome 停止再啟動，因此跨生命週期資料必須落在 extension storage，而不是假設 Background module memory 永遠存在。
 
-- [快速開始](quick-start)：安裝、連接 Notion 並保存第一個頁面。
-- [功能概覽](features)：查看擷取、標註、模板和同步功能。
-- [Notion 連線與資料](notion-integration)：了解授權、保存目標及資料管理。
-- [常見問題與排錯](faq)：按症狀查找排錯方向。
+## 主要子系統
 
-開發者可從[架構與資料流](architecture)開始，再查看[開發環境](development)、[測試與 CI](testing)及[貢獻與發布](contributing)。
+- 擷取：`ContentExtractor` 選擇 Next.js 或標準 DOM/Readability/Markdown 路徑；`ConverterFactory` 和 `DomConverter` 產生 Notion blocks。
+- 執行協調：`MessageHandler` 將 action 分派到 save、highlight、migration、Notion、Drive 等 handlers。
+- 外部 I/O：`NotionService` 封裝 Notion API 操作；`StorageService` 和 destination repository 管理本機狀態。
+- 使用者介面：Popup 負責當前頁操作，Options 負責設定，Side Panel 檢視保存項目和標註。
+- Page UI：Highlighter 以 Floating Rail 提供標註互動；重型 content bundle 由 Background 按需注入。
 
-## 來源
+## 閱讀路徑
 
-- [README.md](https://github.com/cowcfj/save-to-notion/blob/main/README.md)
-- [USER_GUIDE.md](https://github.com/cowcfj/save-to-notion/blob/main/USER_GUIDE.md)
-- [manifest.json](https://github.com/cowcfj/save-to-notion/blob/main/manifest.json)
+- 使用者： [快速開始](quick-start) → [功能概覽](features) → [Notion 連線與資料](notion-integration)。
+- 開發者： [整體架構](architecture) → [Content extraction](content-extraction) → [Background runtime](background-runtime) → [Build 與 package](build-and-packaging)。
+
+## Source
+
+- [Manifest V3 declaration](https://github.com/cowcfj/save-to-notion/blob/main/manifest.json)
+- [Background composition root](https://github.com/cowcfj/save-to-notion/blob/main/scripts/background.js)
+- [Content bundle entry](https://github.com/cowcfj/save-to-notion/blob/main/scripts/content/index.js)
+- [Page content conversion](https://github.com/cowcfj/save-to-notion/blob/main/scripts/content/converters/ConverterFactory.js)
